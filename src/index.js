@@ -30,16 +30,43 @@ export default {
 			const title = queue.shift();
 			console.log(`count: ${count}`);
 			console.log(`queue length: ${queue.length}`);
-			const titles = await getLinks(title);
+
+			// if title is in VISITED
+			//		continue to next in queue
+			const val = await env.VISITED_TITLES.get(title);
+			if (val) {
+				continue;
+			}
+
 			const categories = await getCategories(title);
+
+			// Three cases
+			// 1) Neither song nor album: don't continue processing
+			// 2) If song: add to playlist, also continue processing
+			// 3) If album: continue processing
+			
+			let titleIsSong = await isSong(categories);
+			let titleIsAlbum = await isAlbum(categories);
+			// if (titleIsSong) {
+			// 	addTitleToPlaylist(title, categories);
+			// }
+			
+			if (!(titleIsSong || titleIsAlbum)) {
+				continue;	
+			} 
+
 			console.log(JSON.stringify(categories));
+
+			const titles = await getLinks(title);
+
 			try {
-				await env.VISITED_TITLES.put(title, '1');
+				await env.VISITED_TITLES.put(title, '1'); // Mark as VISITED
 				count += 1;
 			} catch (error) {
 				console.error(`failed to add ${title} to VISITED_TITLES: ${error}`);
 			}
-			processTitles(titles, queue, env);
+
+			processTitles(titles, queue, env); // For new links, if in VISITED don't add to queue again
 			await delay(REQUEST_THROTTLE_MS);
 		}
 		const list = await env.VISITED_TITLES.list();
@@ -90,7 +117,18 @@ export async function getLinks(title) {
 export async function getCategories(title) {
 	const response = await callAPIForCategories(title);
 	const data = await response.json();
-	return data;
+	
+	const pages = data.query.pages;
+	const pageId = Object.keys(pages)[0];
+	let categories = pages[pageId].categories;
+
+	try {
+		categories = categories.map((link) => link.title);
+		return categories;
+	} catch (error) {
+		console.error(`Could not map categories to category names: ${error.message}`);
+		return [];
+	}
 }
 
 export function extractLinks(data) {
@@ -140,4 +178,20 @@ async function processTitles(titles, queue, env) {
 			}
 		}
 	}
+}
+
+async function isSong(categories) {
+	for (let category of categories) {
+		if (category.toLowerCase().includes("song"))
+			return true
+	}
+	return false
+}
+
+async function isAlbum(categories) {
+	for (let category of categories) {
+		if (category.toLowerCase().includes("album"))
+			return true
+	}
+	return false
 }
