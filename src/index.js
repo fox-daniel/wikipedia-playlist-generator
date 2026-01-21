@@ -180,12 +180,8 @@ async function clearKV(env) {
 async function processTitles(titles, queue, env) {
 	for (const title of titles) {
 		const val = await env.VISITED_TITLES.get(title);
-		if (val === null || val === undefined) {
-			try {
-				queue.push(title);
-			} catch (error) {
-				console.error(`failed to add ${title} to the queue: ${error.message}`);
-			}
+		if (!val) {
+			queue.push(title);
 		} else {
 			try {
 				const newVal = parseInt(val) + 1;
