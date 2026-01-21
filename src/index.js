@@ -149,10 +149,10 @@ export async function getCategories(title) {
 }
 
 export function extractLinks(data) {
-	const pages = data.query.pages;
-	const pageId = Object.keys(pages)[0];
-	const links = pages[pageId].links;
 	try {
+		const pages = data.query.pages;
+		const pageId = Object.keys(pages)[0];
+		const links = pages[pageId].links;
 		const titles = links.map((link) => link.title);
 		return titles;
 	} catch (error) {
