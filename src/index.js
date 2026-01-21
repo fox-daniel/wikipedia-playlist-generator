@@ -14,10 +14,10 @@ const LINK_LIMIT = 50;
 // Wikipedia etiquette requests 1 second rate limit on API requests.
 const REQUEST_THROTTLE_MS = 1000;
 const HEADERS = new Headers({
-	'User-Agent': 'BFSScraperBot/0.2 (foxdanie@gmail.com)',
-	'API-User-Agent': 'BFSScraperBot/0.2 (foxdanie@gmail.com)',
+	'User-Agent': 'WikipediaPlaylistGenerator/0.2 (https://github.com/fox-daniel/wikipedia-playlist-generator)',
+	'API-User-Agent': 'WikipediaplaylistGenerator/0.2 (https://github.com/fox-daniel/wikipedia-playlist-generator)',
 });
-const STARTING_TITLE = 'Wave of Mutilation';
+const STARTING_TITLE = 'I Can See Clearly Now';
 
 export default {
 	async fetch(request, env, ctx) {
@@ -31,8 +31,6 @@ export default {
 			console.log(`count: ${count}`);
 			console.log(`queue length: ${queue.length}`);
 
-			// if title is in VISITED
-			//		continue to next in queue
 			const val = await env.VISITED_TITLES.get(title);
 			if (val) {
 				continue;
@@ -44,16 +42,16 @@ export default {
 			// 1) Neither song nor album: don't continue processing
 			// 2) If song: add to playlist, also continue processing
 			// 3) If album: continue processing
-			
+
 			let titleIsSong = await isSong(categories);
 			let titleIsAlbum = await isAlbum(categories);
 			// if (titleIsSong) {
 			// 	addTitleToPlaylist(title, categories);
 			// }
-			
+
 			if (!(titleIsSong || titleIsAlbum)) {
-				continue;	
-			} 
+				continue;
+			}
 
 			console.log(JSON.stringify(categories));
 
@@ -78,16 +76,28 @@ export default {
 };
 
 export async function callAPI(title) {
-	let apiURL =
-		`https://en.wikipedia.org/w/api.php?` +
-		`action=query&` +
-		`prop=links&` +
-		`pllimit=max&` +
-		`plnamespace=0&` +
-		`format=json&` +
-		`titles=${encodeURIComponent(title)}`;
-	const response = await fetch(apiURL, { headers: HEADERS });
-	return response;
+	let apiURL = `https://en.wikipedia.org/w/api.php?\
+		action=query&\
+		prop=links&\
+		pllimit=max&\
+		plnamespace=0&\
+		format=json&\
+		titles=${encodeURIComponent(title)}`;
+	try {
+		const response = await fetch(apiURL, { headers: HEADERS });
+		return response;
+	} catch (error) {
+		console.log(`call to fetch failed: ${error.message}`);
+		return new Response(
+			JSON.stringify(
+				{ error: error.message },
+				{
+					status: 502,
+					headers: { 'Content-Type': 'application/json' },
+				},
+			),
+		);
+	}
 }
 
 export async function callAPIForCategories(title) {
@@ -117,7 +127,7 @@ export async function getLinks(title) {
 export async function getCategories(title) {
 	const response = await callAPIForCategories(title);
 	const data = await response.json();
-	
+
 	const pages = data.query.pages;
 	const pageId = Object.keys(pages)[0];
 	let categories = pages[pageId].categories;
@@ -182,16 +192,14 @@ async function processTitles(titles, queue, env) {
 
 async function isSong(categories) {
 	for (let category of categories) {
-		if (category.toLowerCase().includes("song"))
-			return true
+		if (category.toLowerCase().includes('song')) return true;
 	}
-	return false
+	return false;
 }
 
 async function isAlbum(categories) {
 	for (let category of categories) {
-		if (category.toLowerCase().includes("album"))
-			return true
+		if (category.toLowerCase().includes('album')) return true;
 	}
-	return false
+	return false;
 }
