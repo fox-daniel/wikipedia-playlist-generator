@@ -102,15 +102,22 @@ export async function callAPI(title) {
 
 export async function callAPIForCategories(title) {
 	let apiURL =
-		`https://en.wikipedia.org/w/api.php?` +
-		`action=query&` +
-		`prop=categories&` +
-		`pllimit=max&` +
-		`plnamespace=0&` +
-		`format=json&` +
-		`titles=${encodeURIComponent(title)}`;
-	const response = await fetch(apiURL, { headers: HEADERS });
-	return response;
+		`https://en.wikipedia.org/w/api.php?` + `action=query&` + `prop=categories&` + `format=json&` + `titles=${encodeURIComponent(title)}`;
+	try {
+		const response = await fetch(apiURL, { headers: HEADERS });
+		return response;
+	} catch (error) {
+		console.error(`failed to fetch categories for title: ${title}`);
+		return new Response(
+			JSON.stringify(
+				{ error: error.message },
+				{
+					status: 502,
+					headers: { 'Content-Type': 'application/json' },
+				},
+			),
+		);
+	}
 }
 
 async function delay(time_in_ms) {
